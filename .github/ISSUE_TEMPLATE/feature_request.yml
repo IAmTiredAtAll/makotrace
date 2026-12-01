@@ -1,0 +1,23 @@
+name: Feature request / 功能建议
+description: Describe a task you want to make easier / 说说想简化的使用场景
+title: "[Feature] "
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: Your task / 你想完成什么
+      description: A concrete example is welcome. Chinese and English are both welcome. / 可以直接用中文举例。
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current workflow / 现在怎么做
+    validations:
+      required: true
+  - type: textarea
+    id: desired
+    attributes:
+      label: Desired result / 希望得到什么结果
+    validations:
+      required: true
