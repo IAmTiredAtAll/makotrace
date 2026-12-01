@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@TITLE · makoTrace</title>
+<style>@@CSS</style></head>
+<body>
+<header id="bar">
+  <div class="brand"><div class="eyebrow">Code Atlas / Offline</div><h1>mako<span>Trace</span></h1></div>
+  <div id="meta"></div>
+  <div class="search-wrap"><input id="search" type="search" aria-label="搜索函数或文件" placeholder="搜索函数或文件…  Ctrl K" autocomplete="off"><div id="results" aria-live="polite"></div></div>
+  <button id="resetBtn" title="清除筛选与聚焦，恢复当前布局">重置视图</button>
+</header>
+<div id="workspace">
+<aside id="sidebar" aria-label="图谱导航">
+  <section id="filePicker" hidden aria-label="勾选文件合并显示"><div class="section-title">选择文件合并 <span id="filePickCount"></span></div><div class="file-pick-actions"><button id="mergeAllBtn">整个项目</button><button id="clearFilePickBtn">全不选</button></div><input id="filePickSearch" type="search" aria-label="筛选文件目录" placeholder="筛选文件路径…"><div id="fileChecks"></div><p class="hint">勾选文件合在一张图；未选文件的边会隐藏。</p></section>
+  <div id="legacyFileSection">
+  <div class="section-title">项目目录 <button id="overviewBtn" aria-pressed="false">文件概览</button></div>
+  <div id="files"></div>
+  </div>
+  <label><input type="checkbox" id="searchOnly">只显示搜索匹配</label>
+  <div id="entrySection"><div class="section-title">入口候选</div><div class="hint">无已知入边<button type="button" class="info-dot" data-tip="注意：无已知入边不等于运行时入口——静态分析只统计已解析的调用边。">?</button></div><div id="entries"></div></div>
+  <section id="axisPanel"><div class="section-title">流程主轴 <span id="axisLength" class="count"></span><button type="button" class="info-dot" data-tip="注意：主轴基于静态调用关系（确定调用、当前筛选），循环组计 1 层；不代表运行时执行顺序。">?</button></div><div id="axisSummary" class="hint"></div><div id="axisSteps"></div></section>
+  <section id="forestPanel" hidden><div class="section-title">平行调用树 <span id="forestLength" class="count"></span><button type="button" class="info-dot" data-tip="注意：每区一条横向最长链；共享函数只画一次；仅统计当前版本、筛选中的确定调用，不代表运行时入口或数据流。">?</button></div><div id="forestSummary" class="hint"></div><div id="forestEntries"></div><div id="forestSteps"></div></section>
+  <div class="section-title">图例与筛选 <span class="hint">点击切换</span></div><div id="legend"></div>
+  <div class="hint" style="margin-top:8px">分区颜色辅助定位；虚线保留未定/条件含义；悬停查看判定。</div>
+  <label><input type="checkbox" id="ghostToggle">显示未定目标</label>
+  <label><input type="checkbox" id="dataToggle">显示数据流</label>
+  <label id="changesLabel"><input type="checkbox" id="changesToggle">只看变更（含边端点）</label>
+  <label><input type="checkbox" id="animateToggle">数据传输动画</label>
+  <div class="hint"><span id="animationNote"></span><button type="button" class="info-dot" data-tip="注意：粒子只是静态关系示意，不是执行回放；最多显示 60 条可见数据边。">?</button></div>
+  <div id="selection"><div class="eyebrow">Explore a function</div><div id="selectedName"></div><div id="selectionMeta" class="hint"></div>
+    <div class="actions"><button id="focus1" disabled>聚焦 1 跳</button><button id="focus2" disabled>聚焦 2 跳</button><button id="sourceBtn" disabled>查看源码</button></div>
+  </div>
+</aside>
+<main id="stage" aria-label="交互调用图">
+  <div id="toolbar">
+    <select id="layout" aria-label="布局"><option value="atlas">项目综合图</option><option value="book">函数局部树</option><option value="forest">完整图 · 平行调用树</option><option value="flow">流程总主轴（含循环组）</option><option value="files">按文件分区</option><option value="hierarchy">调用层级</option><option value="cose">力导向</option><option value="concentric">同心环</option><option value="grid">网格</option></select>
+    <select id="axisMetric" aria-label="主轴算法"><option value="chain">最长调用层级</option><option value="distance">最远最短路</option></select><button id="fitAxisBtn">适配主轴</button>
+    <select id="edgeMode" aria-label="边密度"><option value="all">显示全部边</option><option value="related">仅选中相关边</option></select>
+    <select id="edgeLabelMode" aria-label="箭头数据标注"><option value="auto">边上数据：自动</option><option value="all">边上数据：全部</option><option value="off">边上数据：隐藏</option></select>
+    <button id="fitBtn">适配窗口</button><button id="readableBtn" hidden>可读字号</button><button id="backBtn" disabled>← 上一步</button><button id="exitFocus" disabled>退出聚焦</button>
+  </div>
+  <div id="atlasCaption" hidden><b>项目综合图</b><span id="atlasScope"></span><small>箭头表示调用，虚线保留条件 / 未定含义；滚轮缩放、拖动平移，双击函数看源码。</small></div>
+  <canvas id="groups" aria-hidden="true"></canvas><div id="cy"></div><canvas id="flow" aria-hidden="true"></canvas>
+  <article id="reading" hidden aria-label="教材式调用树">
+    <div class="book-topline"><span>CALLING TREE / 函数调用图解</span><span id="bookProject"></span></div>
+    <div class="book-heading"><div><div id="bookChapter" class="book-kicker"></div><h2 id="bookTitle"></h2><p id="bookSummary"></p></div><div class="book-tools"><button id="bookGraph">打开完整关系图 ↗</button><button id="bookUnknown">显示未定调用</button></div></div>
+    <nav id="bookChapters" aria-label="调用树起点"></nav>
+    <div class="book-figure-heading"><b>图 01</b><span>最长链向右，其他调用向下</span><span class="book-key">实线：确定调用　┄：条件 / 未定　↗：共享引用</span></div>
+    <div id="bookDiagram" tabindex="0" aria-label="可横向滚动的调用树"></div>
+    <p class="book-caption"><span id="bookCaption"></span><button type="button" class="info-dot" data-tip="注意：箭头是静态调用，分支位置不代表先后或互斥；共享引用指向同一函数，递归只画回指。">?</button></p>
+    <section id="bookDetails"><div class="book-detail-title"><span>读一个函数</span><b id="bookSelected"></b></div><div id="bookFacts"></div><div class="actions"><button id="bookReroot">从这里继续 →</button><button id="bookSource">查看源码</button><button id="bookFocus">聚焦一跳</button></div></section>
+  </article>
+  <div id="empty" hidden>没有符合筛选条件的节点。<br><button id="clearFilters">清除筛选</button></div>
+  <div id="overview" hidden><div class="eyebrow">Project overview</div><h2>先找文件，再读调用链</h2><div class="hint">文件卡片仅汇总符号数量；点击展开，按名称搜索可跨文件定位。</div><div id="cards"></div></div>
+  <div id="status" role="status"></div>
+  <div class="status-row"><div id="edgeLabelNote" role="status"></div><button type="button" class="info-dot" data-tip="注意：边上的输入/输出是源码表达式（可能简写），返回式为候选，不代表本次实际数值。">?</button></div>
+</main>
+</div>
+<div id="tip" role="tooltip"></div>
+<div id="infoTip" role="tooltip" hidden></div>
+<section id="sourcePanel" role="dialog" aria-modal="true" aria-labelledby="sourceTitle" hidden>
+  <div class="source-head"><button id="closeSource" aria-label="关闭源码">关闭 ×</button><h2 id="sourceTitle"></h2><div id="sourceLocation" class="hint"></div>
+    <div class="actions"><select id="sourceVersion" aria-label="源码版本"><option value="new">新版本</option><option value="old">旧版本</option></select><span class="hint">Esc 关闭 · 文件随 HTML 内嵌</span></div>
+  </div><pre id="sourceCode" tabindex="0"></pre>
+</section>
+<script>@@CYTOSCAPE</script>
+<script>@@DAGRE</script>
+<script>const DATA = @@DATA;
+@@AXIS
+@@FOREST
+@@BOOK
+@@ATLAS
+@@APP
+</script>
+</body></html>

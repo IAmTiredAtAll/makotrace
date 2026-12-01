@@ -1,0 +1,22 @@
+include LICENSE README_PYPI.md pyproject.toml
+recursive-include src/makotrace/assets *.js *.css *.tmpl *.txt
+recursive-include examples *.py *.js *.mjs *.ts *.tsx *.vue *.html *.json *.md
+recursive-include tests *.py *.cjs
+include docs/RELEASE.md
+include docs/RELEASE_0.3.1.md
+include docs/RELEASE_0.3.2.md
+include docs/RELEASE_0.3.3.md
+include docs/RELEASE_0.3.4.md
+include docs/RELEASE_0.3.5.md
+include docs/RELEASE_0.3.6.md
+include docs/OVERVIEW.md
+include docs/fixtures/only-logic-v1.json
+include docs/DEEPSEEK_USAGE.md
+prune output
+prune dist
+prune build
+prune .git
+prune .venv
+prune docs/acceptance
+exclude README.md
+global-exclude __pycache__ *.py[cod] .DS_Store

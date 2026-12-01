@@ -1,0 +1,153 @@
+{
+  "description": "Synthetic contract fixture; snapshot_id is a placeholder, not a measured repository digest. Not an implemented CLI feature.",
+  "input": {
+    "scope": {
+      "snapshot_id": "0000000000000000000000000000000000000000000000000000000000000000",
+      "version": "new",
+      "confidence": "resolved",
+      "operation": "impact",
+      "root": "app.py::double",
+      "hops": 1
+    },
+    "selection": {
+      "symbol_ids": ["app.py::main", "app.py::double"],
+      "edge_ids": ["e0"],
+      "truncated": false,
+      "limits": {"hops": 1, "max_nodes": 80, "max_edges": 200},
+      "omitted_counts": {"symbols": 0, "calls": 0}
+    },
+    "payload": {
+      "meta": {"root": "fixture", "mode": "single"},
+      "nodes": [
+        {
+          "id": "app.py::double",
+          "label": "double",
+          "kind": "function",
+          "file": "app.py",
+          "lineno": 1,
+          "end_lineno": 2,
+          "params": ["n"],
+          "doc": null,
+          "control": {"return": 1},
+          "status": null
+        },
+        {
+          "id": "app.py::main",
+          "label": "main",
+          "kind": "function",
+          "file": "app.py",
+          "lineno": 4,
+          "end_lineno": 5,
+          "params": ["value"],
+          "doc": null,
+          "control": {},
+          "status": null
+        }
+      ],
+      "ghosts": [],
+      "edges": [
+        {
+          "id": "e0",
+          "source": "app.py::main",
+          "target": "app.py::double",
+          "target_raw": "double",
+          "target_kind": "function",
+          "lineno": 5,
+          "confidence": "resolved",
+          "args": ["value"],
+          "param_map": [{"arg": "value", "param": "n"}],
+          "conditional": false,
+          "condition": "",
+          "guards": [],
+          "external": false,
+          "status": null,
+          "note": "",
+          "io": {
+            "arguments": ["value"],
+            "returns": [{"expr": "n * 2", "lineno": 2, "confidence": "resolved"}],
+            "returns_total": 1,
+            "returns_truncated": false,
+            "return_status": "recorded",
+            "receivers": [{"id": "app.py::main$var:answer", "name": "answer"}],
+            "receiver_ambiguous": false,
+            "basis": "static-expressions"
+          }
+        }
+      ],
+      "data_nodes": [
+        {"id": "app.py::main$var:answer", "kind": "var", "owner": "app.py::main", "label": "answer", "file": "app.py", "lineno": 5}
+      ],
+      "data_edges": [],
+      "errors": [],
+      "sources": {
+        "new": {"app.py": "def double(n):\n    return n * 2\n\ndef main(value):\n    answer = double(value)\n"},
+        "old": {}
+      }
+    }
+  },
+  "expected": {
+    "schema_version": "makotrace.logic.v1",
+    "scope": {
+      "snapshot_id": "0000000000000000000000000000000000000000000000000000000000000000",
+      "version": "new",
+      "confidence": "resolved",
+      "operation": "impact",
+      "root": "app.py::double",
+      "hops": 1
+    },
+    "symbols": {
+      "app.py::double": {
+        "kind": "function",
+        "file": "app.py",
+        "lineno": 1,
+        "end_lineno": 2,
+        "params": ["n"],
+        "returns": {
+          "status": "recorded",
+          "candidates": [{"expr": "n * 2", "lineno": 2, "confidence": "resolved"}],
+          "total": 1,
+          "truncated": false
+        }
+      },
+      "app.py::main": {
+        "kind": "function",
+        "file": "app.py",
+        "lineno": 4,
+        "end_lineno": 5,
+        "params": ["value"],
+        "returns": {"status": "unknown", "candidates": [], "total": null, "truncated": false}
+      }
+    },
+    "calls": [
+      {
+        "id": "e0",
+        "source": "app.py::main",
+        "target": "app.py::double",
+        "lineno": 5,
+        "confidence": "resolved",
+        "args": ["value"],
+        "param_map": [{"arg": "value", "param": "n"}],
+        "receivers": [{"id": "app.py::main$var:answer", "name": "answer"}],
+        "receiver_ambiguous": false,
+        "conditional": false,
+        "target_raw": "double",
+        "external": false
+      }
+    ],
+    "selection": {
+      "truncated": false,
+      "limits": {"hops": 1, "max_nodes": 80, "max_edges": 200},
+      "omitted_counts": {"symbols": 0, "calls": 0},
+      "included": {"symbols": 2, "calls": 1}
+    },
+    "errors": [],
+    "limitations": [
+      "static_evidence_not_runtime_execution",
+      "return_expressions_are_candidates",
+      "parameter_maps_may_be_partial",
+      "empty_receivers_do_not_prove_unused_return",
+      "source_and_comments_omitted",
+      "intra_function_dataflow_omitted"
+    ]
+  }
+}

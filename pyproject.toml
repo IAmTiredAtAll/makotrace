@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "makotrace"
+version = "0.3.6"
+description = "Offline call graphs, function diffs and bounded AI queries for Python, JavaScript and TypeScript"
+readme = "README_PYPI.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE", "src/makotrace/assets/*LICENSE.txt", "src/makotrace/assets/*LEGAL.txt"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Quality Assurance",
+]
+authors = [{ name = "MakoDev" }]
+keywords = ["static-analysis", "ast", "call-graph", "code-visualization", "makotrace"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+# 现代 JavaScript 解析后端（Windows / Python 3.9 有官方 wheel，无需本地编译）
+js = ["tree-sitter>=0.23.2,<0.24", "tree-sitter-javascript>=0.23.1,<0.24",
+       "tree-sitter-typescript>=0.23.2,<0.24"]
+
+[project.scripts]
+makotrace = "makotrace.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+makotrace = ["assets/*.js", "assets/*.css", "assets/*.tmpl", "assets/*LICENSE.txt", "assets/*LEGAL.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

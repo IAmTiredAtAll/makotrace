@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="@@LANG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@@TITLE · makoTrace</title><style>@@CSS</style></head>
+<body><header><div class="brand">mako<span>Trace</span></div><div class="project">@@TITLE</div><details class="help"><summary aria-label="概览说明">?</summary><p>概览按静态调用分组；相邻分支的位置不表示执行先后。说明优先采用 mako 注释和 docstring，其余由函数名推导。点击“依据”可查看来源。</p></details></header>
+<main><nav class="tools" aria-label="概览设置"><button id="back" disabled>返回上层</button><button id="home">整个项目</button><label><span id="limitLabel">节点上限</span><input id="limit" type="number" min="1" max="100" value="10"></label><select id="language" aria-label="描述语言"><option value="zh">中文</option><option value="en">English</option></select></nav>
+<h1 id="viewTitle"></h1><p id="scope" role="status"></p><ul id="overviewTree" aria-label="自然语言逻辑树"></ul>
+<section id="evidence" hidden aria-label="源码依据"><div class="evidence-head"><h2 id="evidenceTitle"></h2><button id="closeEvidence">收起依据</button></div><div id="evidenceBody"></div></section>
+<footer><button id="download">复制 AI 概览</button><span id="copyStatus" role="status"></span></footer><textarea id="aiOutput" aria-label="AI 概览文本" readonly hidden></textarea>
+</main><script>globalThis.OVERVIEW_MODEL=@@MODEL;globalThis.OVERVIEW_SETTINGS=@@SETTINGS;
+@@SCRIPT
+</script></body></html>

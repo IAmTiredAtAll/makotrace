@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+output/
+.venv/
+.pytest_cache/
+makotrace-graph.html
+makotrace-diff.html
