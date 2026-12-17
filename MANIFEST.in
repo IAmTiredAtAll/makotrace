@@ -9,7 +9,9 @@ include docs/RELEASE_0.3.3.md
 include docs/RELEASE_0.3.4.md
 include docs/RELEASE_0.3.5.md
 include docs/RELEASE_0.3.6.md
+include docs/RELEASE_0.4.1.md
 include docs/OVERVIEW.md
+include docs/FIELD_INSPECTOR.md
 include docs/fixtures/only-logic-v1.json
 include docs/DEEPSEEK_USAGE.md
 prune output

@@ -6,6 +6,8 @@ Offline code maps for people and AI: call graphs, function diffs and bounded que
 
 [简体中文](README.zh-CN.md) · [PyPI](https://pypi.org/project/makotrace/) · [Releases](https://github.com/IAmTiredAtAll/makotrace/releases) · [Feedback](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 
+**New in 0.4.1** — [Trace field writes](docs/FIELD_INSPECTOR.md) in JS, TS and Vue. Run `makotrace inspect ./src --field actor.needs.stress --out writes.html` or call `inspect_field` over MCP.
+
 ![Chinese overview of the included example: ten visible nodes and expandable branches](docs/images/overview.png)
 
 These Chinese labels come from `mako:` comments in [the example source](examples/overview_demo.py). Grouping runs locally, without a model API or key. Other labels fall back to docstrings, names and structural summaries.
@@ -48,7 +50,7 @@ For the full call map: `makotrace graph /path/to/project --out project.html`.
 - [AI quickstart: copyable prompt, CLI queries and optional MCP](docs/AI_USAGE.md)
 - [Overview and mako annotations](docs/OVERVIEW.md)
 - [Command reference and analysis boundaries](README_PYPI.md)
-- [What changed in 0.3.6](docs/RELEASE_0.3.6.md)
+- [What changed in 0.4.1](docs/RELEASE_0.4.1.md)
 - [Report a bug or request a feature](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 - [Contribute code, docs or a small reproduction](CONTRIBUTING.md)
 

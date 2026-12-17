@@ -6,6 +6,8 @@
 
 [English](README.md) · [PyPI](https://pypi.org/project/makotrace/) · [版本下载](https://github.com/IAmTiredAtAll/makotrace/releases) · [反馈问题](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 
+**0.4.1 新增[字段检查器](docs/FIELD_INSPECTOR.md)**。用 `makotrace inspect ./src --field actor.needs.stress --out writes.html` 查看 JS、TS 和 Vue 中的直接写入，也可以通过 MCP 的 `inspect_field` 分页查询。
+
 ![中文概览：最多十个节点，可展开分支、查看源码依据](docs/images/overview.png)
 
 图中的说明来自[示例代码](examples/overview_demo.py)里的 `mako:` 注释。分组在本地完成，不需要模型 API 或密钥；其他描述依次采用 docstring、函数名或结构摘要。
@@ -65,7 +67,7 @@ makotrace graph examples/overview_demo.py --overview 10 --ai
 
 - [概览、分组与 mako 注释](docs/OVERVIEW.md)
 - [完整命令参考与分析范围（英文）](README_PYPI.md)
-- [0.3.6 更新内容（英文）](docs/RELEASE_0.3.6.md)
+- [0.4.1 更新内容（英文）](docs/RELEASE_0.4.1.md)
 - [遇到问题或有想法](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 - [贡献代码、文档或最小复现](CONTRIBUTING.md)
 

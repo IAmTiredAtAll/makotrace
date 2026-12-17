@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.IAmTiredAtAll/makotrace",
+  "title": "makoTrace",
+  "description": "Explore local call graphs, trace field writes and inspect source in Python, JS, TS and Vue.",
+  "repository": {
+    "url": "https://github.com/IAmTiredAtAll/makotrace",
+    "source": "github"
+  },
+  "version": "0.4.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "makotrace",
+      "version": "0.4.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--with",
+          "value": "makotrace[js]==0.4.1"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "valueHint": "subcommand"
+        },
+        {
+          "type": "positional",
+          "valueHint": "project_path",
+          "description": "Absolute path to the local project you want to analyze and share with the MCP client.",
+          "isRequired": true,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}

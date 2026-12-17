@@ -1,8 +1,12 @@
 # makoTrace
 
+<!-- mcp-name: io.github.IAmTiredAtAll/makotrace -->
+
 Static call graphs, basic data flow, function-level diffs and bounded AI queries. Generate a **single offline HTML** to explore a project with search, multi-file selection, a merged graph and embedded source.
 
-**0.3.6 is an early preview.** Python 3.9+. Python analysis uses the standard library. JavaScript, Vue, HTML scripts, TypeScript and TSX use optional Tree-sitter grammars.
+**New in 0.4.1** Use `makotrace inspect PATH --field actor.needs.stress --out writes.html` to review direct JS/TS/Vue field writes offline. Use `query PATH --action field --field actor.needs.stress` or MCP `inspect_field` for paginated evidence. Static numeric hints assume numeric inputs and precede any clamping.
+
+Python 3.9+. Python analysis uses the standard library. JavaScript, Vue, HTML scripts, TypeScript and TSX use optional Tree-sitter grammars.
 
 ## Install
 
@@ -12,10 +16,10 @@ For a published version:
 python -m pip install "makotrace[js]"
 ```
 
-For a downloaded preview wheel:
+For a downloaded wheel:
 
 ```sh
-python -m pip install "./makotrace-0.3.6-py3-none-any.whl[js]"
+python -m pip install "./makotrace-0.4.1-py3-none-any.whl[js]"
 ```
 
 Python-only projects can omit `[js]`. The wheel itself is platform independent; optional parser wheels depend on platform availability. No CDN, running web server, API key or frontend build is required to open the generated HTML.
@@ -48,7 +52,7 @@ makotrace graph /path/to/project --only-json --only-logic
 makotrace mcp graph.json --snapshot
 ```
 
-The read-only MCP stdio server exposes summary, search, symbol details, bounded neighborhoods, upstream impact, directed shortest call paths, source paging and explicit refresh. It supports the legacy initialization protocols through **2025-11-25**; it does not implement the 2026-07-28 stateless protocol. A client must be configured to launch the command. Starting the server alone does not connect it to an AI conversation.
+The read-only MCP stdio server exposes summary, search, symbol details, bounded neighborhoods, upstream impact, directed shortest call paths, field writes, source paging and explicit refresh. It supports the legacy initialization protocols through **2025-11-25**; it does not implement the 2026-07-28 stateless protocol. A client must be configured to launch the command. Starting the server alone does not connect it to an AI conversation.
 
 Search defaults to function/method/class definitions; use `--kind all` or an explicit data/ghost kind for other symbols. Source defaults to the definition's line range; use `--scope file` for neighboring context. CLI `neighbors --limit N` bounds both nodes and edges; `path --limit N` bounds visited nodes, not path length. MCP uses the explicit `max_nodes`, `max_edges` and `max_visited` arguments.
 
