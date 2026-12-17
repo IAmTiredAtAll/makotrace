@@ -6,7 +6,9 @@ Offline code maps for people and AI: call graphs, function diffs and bounded que
 
 [简体中文](README.zh-CN.md) · [PyPI](https://pypi.org/project/makotrace/) · [Releases](https://github.com/IAmTiredAtAll/makotrace/releases) · [Feedback](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 
-**New in 0.4.1** — [Trace field writes](docs/FIELD_INSPECTOR.md) in JS, TS and Vue. Run `makotrace inspect ./src --field actor.needs.stress --out writes.html` or call `inspect_field` over MCP.
+**License change in 0.4.2** — [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) permits noncommercial use and covers the organizations listed in the license. For commercial use outside those permissions, [request a separate license](https://github.com/IAmTiredAtAll/makotrace/issues/new?title=Commercial%20license%20request).
+
+[Trace field writes](docs/FIELD_INSPECTOR.md) in JS, TS and Vue. Run `makotrace inspect ./src --field actor.needs.stress --out writes.html` or call `inspect_field` over MCP.
 
 ![Chinese overview of the included example: ten visible nodes and expandable branches](docs/images/overview.png)
 
@@ -50,6 +52,7 @@ For the full call map: `makotrace graph /path/to/project --out project.html`.
 - [AI quickstart: copyable prompt, CLI queries and optional MCP](docs/AI_USAGE.md)
 - [Overview and mako annotations](docs/OVERVIEW.md)
 - [Command reference and analysis boundaries](README_PYPI.md)
+- [Licensing changes in 0.4.2](docs/RELEASE_0.4.2.md)
 - [What changed in 0.4.1](docs/RELEASE_0.4.1.md)
 - [Report a bug or request a feature](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 - [Contribute code, docs or a small reproduction](CONTRIBUTING.md)
@@ -61,4 +64,8 @@ Full HTML/JSON exports embed source snapshots. Share them with recipients allowe
 
 </details>
 
-MIT licensed. Bundled Cytoscape.js and Dagre retain their own license notices.
+## Licensing
+
+The [license](LICENSE) expressly permits use by charitable organizations, educational institutions, public research organizations, public safety or health organizations, environmental protection organizations and government institutions, regardless of funding source or related obligations.
+
+Earlier releases through 0.4.1 retain their original MIT terms. Bundled Cytoscape.js and Dagre retain their own licenses. GitHub issues are public. Share only a brief, non-confidential summary when requesting a license.

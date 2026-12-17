@@ -4,7 +4,9 @@
 
 Static call graphs, basic data flow, function-level diffs and bounded AI queries. Generate a **single offline HTML** to explore a project with search, multi-file selection, a merged graph and embedded source.
 
-**New in 0.4.1** Use `makotrace inspect PATH --field actor.needs.stress --out writes.html` to review direct JS/TS/Vue field writes offline. Use `query PATH --action field --field actor.needs.stress` or MCP `inspect_field` for paginated evidence. Static numeric hints assume numeric inputs and precede any clamping.
+**License change in 0.4.2** — [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) permits noncommercial use and covers the organizations listed in the license. For commercial use outside those permissions, [request a separate license](https://github.com/IAmTiredAtAll/makotrace/issues/new?title=Commercial%20license%20request).
+
+**Field inspector** Use `makotrace inspect PATH --field actor.needs.stress --out writes.html` to review direct JS/TS/Vue field writes offline. Use `query PATH --action field --field actor.needs.stress` or MCP `inspect_field` for paginated evidence. Static numeric hints assume numeric inputs and precede any clamping.
 
 Python 3.9+. Python analysis uses the standard library. JavaScript, Vue, HTML scripts, TypeScript and TSX use optional Tree-sitter grammars.
 
@@ -19,7 +21,7 @@ python -m pip install "makotrace[js]"
 For a downloaded wheel:
 
 ```sh
-python -m pip install "./makotrace-0.4.1-py3-none-any.whl[js]"
+python -m pip install "./makotrace-0.4.2-py3-none-any.whl[js]"
 ```
 
 Python-only projects can omit `[js]`. The wheel itself is platform independent; optional parser wheels depend on platform availability. No CDN, running web server, API key or frontend build is required to open the generated HTML.
@@ -90,4 +92,8 @@ makotrace graph /path/to/project --overview 10 --only-json
 - Diff keeps new/old snapshots separate. Old coordinates of still-existing functions may be unavailable and are reported as unknown by the AI source reader.
 - Windows and desktop Edge are the primary tested environment. Other operating systems/browsers are not comprehensively verified. This is not a security scanner.
 
-MIT licensed. Bundled Cytoscape.js and Dagre retain their own MIT notices inside package assets and generated HTML.
+## Licensing
+
+The [license](https://polyformproject.org/licenses/noncommercial/1.0.0) expressly permits use by charitable organizations, educational institutions, public research organizations, public safety or health organizations, environmental protection organizations and government institutions, regardless of funding source or related obligations.
+
+Earlier releases through 0.4.1 retain their original MIT terms. Bundled Cytoscape.js and Dagre retain their own licenses. GitHub issues are public. Share only a brief, non-confidential summary when requesting a license.

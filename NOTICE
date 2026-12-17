@@ -1,0 +1,12 @@
+makoTrace
+Copyright (c) 2026 makoTrace contributors
+
+This release is licensed under the PolyForm Noncommercial License 1.0.0.
+See LICENSE or https://polyformproject.org/licenses/noncommercial/1.0.0
+
+For commercial use outside the permissions in that license, request a
+separate license at https://github.com/IAmTiredAtAll/makotrace/issues
+
+Previously distributed MIT releases through 0.4.1 retain their original terms.
+Third-party software retains its own licenses. The notices for Cytoscape.js
+and Dagre are included in makotrace/assets.

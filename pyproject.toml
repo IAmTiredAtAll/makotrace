@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "makotrace"
-version = "0.4.1"
+version = "0.4.2"
 description = "Offline call graphs, function diffs and bounded AI queries for Python, JavaScript and TypeScript"
 readme = "README_PYPI.md"
 requires-python = ">=3.9"
-license = "MIT"
-license-files = ["LICENSE", "src/makotrace/assets/*LICENSE.txt", "src/makotrace/assets/*LEGAL.txt"]
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE", "NOTICE", "src/makotrace/assets/*LICENSE.txt", "src/makotrace/assets/*LEGAL.txt"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Programming Language :: Python :: 3",
@@ -21,6 +21,7 @@ authors = [{ name = "MakoDev" }]
 keywords = ["static-analysis", "ast", "call-graph", "code-visualization", "makotrace"]
 
 [project.urls]
+"Commercial licensing" = "https://github.com/IAmTiredAtAll/makotrace/issues/new?title=Commercial%20license%20request"
 Repository = "https://github.com/IAmTiredAtAll/makotrace"
 Issues = "https://github.com/IAmTiredAtAll/makotrace/issues"
 

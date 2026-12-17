@@ -6,7 +6,9 @@
 
 [English](README.md) · [PyPI](https://pypi.org/project/makotrace/) · [版本下载](https://github.com/IAmTiredAtAll/makotrace/releases) · [反馈问题](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 
-**0.4.1 新增[字段检查器](docs/FIELD_INSPECTOR.md)**。用 `makotrace inspect ./src --field actor.needs.stress --out writes.html` 查看 JS、TS 和 Vue 中的直接写入，也可以通过 MCP 的 `inspect_field` 分页查询。
+**0.4.2 许可变更**　[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) 允许非商业用途，并保留条款列明的机构例外。超出许可范围的商业使用须事先[另行取得授权](https://github.com/IAmTiredAtAll/makotrace/issues/new?title=Commercial%20license%20request)。
+
+**[字段检查器](docs/FIELD_INSPECTOR.md)**。用 `makotrace inspect ./src --field actor.needs.stress --out writes.html` 查看 JS、TS 和 Vue 中的直接写入，也可以通过 MCP 的 `inspect_field` 分页查询。
 
 ![中文概览：最多十个节点，可展开分支、查看源码依据](docs/images/overview.png)
 
@@ -67,6 +69,7 @@ makotrace graph examples/overview_demo.py --overview 10 --ai
 
 - [概览、分组与 mako 注释](docs/OVERVIEW.md)
 - [完整命令参考与分析范围（英文）](README_PYPI.md)
+- [0.4.2 许可变更](docs/RELEASE_0.4.2.md)
 - [0.4.1 更新内容（英文）](docs/RELEASE_0.4.1.md)
 - [遇到问题或有想法](https://github.com/IAmTiredAtAll/makotrace/issues/new/choose)
 - [贡献代码、文档或最小复现](CONTRIBUTING.md)
@@ -78,4 +81,8 @@ makotrace graph examples/overview_demo.py --overview 10 --ai
 
 </details>
 
-MIT 许可证。内置 Cytoscape.js、Dagre 保留各自的许可证说明。
+## 许可与商用授权
+
+[许可全文](LICENSE)明确允许慈善组织、教育机构、公共研究机构、公共安全或卫生健康组织、环保组织和政府机构使用，不受资金来源或相应资助义务影响。
+
+0.4.1 及更早发布的版本继续适用原 MIT 许可。内置的 Cytoscape.js 和 Dagre 保留各自的许可。申请商用授权时，GitHub 议题只需简述用途，请勿公开敏感信息。
