@@ -164,9 +164,13 @@ class DataEdge:
     lineno: int = 0
     confidence: str = RESOLVED
     note: str = ""
+    inspection: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        row = asdict(self)
+        if self.inspection is None:
+            del row["inspection"]
+        return row
 
 
 @dataclass

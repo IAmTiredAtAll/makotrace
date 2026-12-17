@@ -143,16 +143,21 @@ class TestStructuredGuards(unittest.TestCase):
         self.assertEqual(py_edge["guards"], [])
         self.assertFalse(py_edge["conditional"])
 
-    def test_crystal_notes_guards_grow(self):
-        r = build_call_graph(Path(r"E:\code\crystal-knowledge-notes"))
-        if not r.errors:
-            self.assertEqual(len(r.nodes), 75)
-            conditional = sum(1 for e in r.edges if e.conditional)
-            self.assertGreaterEqual(conditional, 8)      # 表达式级 8 → 语句级只多不少
-            structured = sum(1 for e in r.edges
-                             if e.guards and any(g["kind"] in ("if", "loop", "ternary")
-                                                 for g in e.guards))
-            self.assertGreater(structured, 0)
+    def test_callback_keeps_its_own_guards(self):
+        r = build({"items.js": """
+            function save(item) {}
+            function sync(items) {
+                items.forEach(item => {
+                    if (item.ready) save(item)
+                })
+            }
+        """})
+        self.assertFalse(r.errors)
+        calls = [e for e in r.edges if e.target_raw == "save"]
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].conditional)
+        self.assertTrue(any(g["kind"] == "if" and "item.ready" in g["expr"]
+                            for g in calls[0].guards))
 
 
 if __name__ == "__main__":

@@ -102,6 +102,11 @@ TOOLS = [
     _tool("find_call_path", "Find one directed SHORTEST call path. Not a longest chain or runtime data flow. Unknown/possible calls require explicit confidence.", {
         "source": SYMBOL, "target": SYMBOL, "version": VERSION, "confidence": CONFIDENCE,
         "max_visited": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 2000}}, ("source", "target")),
+    _tool("inspect_field", "List direct writes to an exact attribute path, with static numeric evidence where available. Same spellings may refer to different objects. Use read_source for context.", {
+        "field": {"type": "string", "minLength": 1, "maxLength": 512},
+        "file": {"type": "string", "maxLength": 4096, "default": ""},
+        "version": VERSION, "limit": LIMIT,
+        "offset": {"type": "integer", "minimum": 0, "maximum": 1000000, "default": 0}}, ("field",)),
     _tool("impact", "List upstream call sites that could break if this symbol changes: distance, file:line, argument-count hints and a tests-directory hint. Static evidence, not a runtime stack or a test plan.", {
         "symbol": SYMBOL, "version": VERSION, "confidence": CONFIDENCE,
         "hops": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
@@ -426,6 +431,19 @@ class GraphQuery:
         return {"root": symbol, "nodes": [dict(self._brief(nodes[key]), distance=d) for key, d in distance.items()],
                 "edges": selected[:max_edges], "truncated": truncated or len(selected) > max_edges,
                 "limits": {"hops": hops, "max_nodes": max_nodes, "max_edges": max_edges}, "direction": direction}
+
+    def inspect_field(self, field, file="", version="new", limit=20, offset=0):
+        from .field_report import field_rows
+        if not field.strip():
+            raise QueryError("Field path must not be blank")
+        rows = field_rows(self.payload, field, file, version)
+        page = rows[offset:offset + limit]
+        return {"field": field, "total": len(rows), "offset": offset,
+                "warning_count": sum(bool(r.get("warning")) for r in rows),
+                "next_offset": offset + limit if offset + limit < len(rows) else None,
+                "writes": page, "scan_error_count": len(self.payload.get("errors", [])),
+                "note": "Exact paths by spelling. Numeric deltas precede bounds and assume numeric inputs. "
+                        "Unknowns and incomplete or older snapshots may omit writes."}
 
     def impact(self, symbol, version="new", confidence="resolved", hops=3, max_nodes=80, max_edges=200):
         """上游影响面：谁会因为改这个符号而受影响（按调用距离排序）。

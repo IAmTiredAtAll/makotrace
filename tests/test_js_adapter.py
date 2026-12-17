@@ -56,10 +56,12 @@ export default {
         self.assertEqual({n.symbol_id for n in result.nodes}, {
             "Timer.vue::setup", "Timer.vue::setup.formatted.callback_1",
             "Timer.vue::setup.format", "Timer.vue::setup.startTimer",
+            "Timer.vue::setup.startTimer.setTimeout.callback_1",
         })
         format_edges = [e for e in result.edges if e.target_raw == "format"]
         self.assertEqual({e.caller_id for e in format_edges}, {
-            "Timer.vue::setup.formatted.callback_1", "Timer.vue::setup.startTimer",
+            "Timer.vue::setup.formatted.callback_1",
+            "Timer.vue::setup.startTimer.setTimeout.callback_1",
         })
         self.assertTrue(all(e.callee_id == "Timer.vue::setup.format" for e in format_edges))
         callback = next(n for n in result.nodes if n.name == "callback_1")
@@ -191,7 +193,9 @@ export default { methods: {
 } };
 </script>"""})
         edges = {e.caller_id: e for e in result.edges if e.target_raw == "this.act"}
-        self.assertEqual(edges["App.vue::methods.run"].callee_id, "App.vue::methods.act")
+        self.assertEqual(
+            edges["App.vue::methods.run.items.map.callback_1"].callee_id,
+            "App.vue::methods.act")
         self.assertEqual(edges["App.vue::methods.run.inner"].confidence, "unresolved")
 
     def test_static_and_instance_methods_have_separate_this_contexts(self):

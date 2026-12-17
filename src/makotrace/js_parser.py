@@ -119,7 +119,7 @@ class JSNode:
     def toDict(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {"type": self.type}
         for name, value in vars(self).items():
-            if name in ("type", "loc"):
+            if name in ("type", "loc", "_write_text"):
                 continue
             out[name] = _plain(value)
         return out
@@ -212,7 +212,11 @@ class _Converter:
         return ""
 
     def node(self, type: str, ts: Any, **fields: Any) -> JSNode:
-        return JSNode(type, self.loc(ts), **fields)
+        result = JSNode(type, self.loc(ts), **fields)
+        if type in ("AssignmentExpression", "UpdateExpression"):
+            # Exact spelling for evidence only. Keep formatting out of fingerprints.
+            result._write_text = self.text(ts)
+        return result
 
     def unknown(self, ts: Any) -> JSNode:
         children = [self.any(child) for child in self.named(ts)]

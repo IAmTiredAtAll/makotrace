@@ -89,22 +89,23 @@ class _ScriptAttributes(HTMLParser):
         self.attrs = dict(attrs)
 
 
-def extract_script_blocks(text: str, lang: str,
-                          errors: Optional[List[str]] = None) -> List[Tuple[str, int, str]]:
-    """返回 [(JS/TS 源码, 起始行号, 块级语言)]。
-
-    vue/html 提取 script 块（块级语言取 lang 属性，js/ts/tsx）；js/ts/tsx 文件原样返回。
-    """
+def _script_blocks_full(text: str, lang: str,
+                        errors: Optional[List[str]] = None) -> List[Tuple[str, int, str, int]]:
+    """内部版脚本切块：额外返回脚本首行的零基起始列。"""
     if lang in ("js", "ts", "tsx"):
-        return [(text, 1, lang)]
-    blocks: List[Tuple[str, int, str]] = []
+        return [(text, 1, lang, 0)]
+    blocks: List[Tuple[str, int, str, int]] = []
     for m in _SCRIPT_RE.finditer(text):
         parser = _ScriptAttributes()
         parser.feed("<script" + m.group(1) + ">")
         attrs, body = parser.attrs, m.group(2)
         if "src" in attrs:
             continue                     # 外链脚本，无内联逻辑
-        base_line = text[: m.start(2)].count(chr(10)) + 1
+        start = m.start(2)
+        base_line = text[:start].count(chr(10)) + 1
+        line_start = text.rfind(chr(10), 0, start) + 1
+        # Tree-sitter 的列号是零基 UTF-8 字节列，不能用 Python 字符数。
+        base_column = len(text[line_start:start].encode("utf-8"))
         script_lang = (attrs.get("lang") or "js").lower()
         if script_lang in {"js", "javascript"}:
             script_lang = "js"
@@ -124,8 +125,19 @@ def extract_script_blocks(text: str, lang: str,
         mime_type = (attrs.get("type") or "").split(";", 1)[0].strip().lower()
         if mime_type and mime_type not in _JS_MIME_TYPES:
             continue                     # JSON、模板、importmap 等数据块
-        blocks.append((body, base_line, script_lang))
+        blocks.append((body, base_line, script_lang, base_column))
     return blocks
+
+
+def extract_script_blocks(text: str, lang: str,
+                          errors: Optional[List[str]] = None) -> List[Tuple[str, int, str]]:
+    """返回 [(JS/TS 源码, 起始行号, 块级语言)]。
+
+    vue/html 提取 script 块（块级语言取 lang 属性，js/ts/tsx）；js/ts/tsx 文件原样返回。
+    首行内联块的行列偏移由内部分析路径自行保留，公开三元组形状保持不变。
+    """
+    return [(body, base_line, script_lang)
+            for body, base_line, script_lang, _ in _script_blocks_full(text, lang, errors)]
 
 
 # ---------------------------------------------------------------- AST 工具
@@ -142,6 +154,25 @@ def _children(node: Any) -> List[Any]:
                 if isinstance(getattr(item, "type", None), str):
                     out.append(item)
     return out
+
+
+def _shift_first_line_columns(node: Any, offset: int, seen: Optional[Set[int]] = None) -> None:
+    """把脚本首行内联起始列的偏移加到所有位于相对第 1 行的 AST 位置。"""
+    if node is None or offset <= 0:
+        return
+    if seen is None:
+        seen = set()
+    if id(node) in seen:
+        return
+    seen.add(id(node))
+    loc = getattr(node, "loc", None)
+    if loc is not None:
+        if loc.start.line == 1:
+            loc.start.column += offset
+        if loc.end.line == 1:
+            loc.end.column += offset
+    for child in _children(node):
+        _shift_first_line_columns(child, offset, seen)
 
 
 def _type(node: Any) -> str:
@@ -319,6 +350,7 @@ class _JSSymbol:
     node: Any
     base_line: int
     class_name: Optional[str] = None
+    this_context: Optional[str] = None
 
 
 # None 表示名字已绑定，但其调用目标未知（参数、普通变量、重赋值等）。
@@ -341,6 +373,10 @@ class _JSUnit:
         self.call_scopes: Dict[int, int] = {}
         self.call_this: Dict[int, Optional[str]] = {}
         self.node_symbols: Dict[int, str] = {}
+        # 每个节点的词法作用域，用于判断 Math 等名字是否被词法绑定遮蔽。
+        self.node_scopes: Dict[int, int] = {}
+        # 文件里若有人改写 Math 或 Math.*，保守地禁用内置限幅推断。
+        self.mutated_math = False
 
     def new_scope(self, parent: int, function: bool = False) -> int:
         scope = len(self.scopes)
@@ -392,6 +428,51 @@ def _bind(unit: _JSUnit, scope: int, name: str, target: Binding) -> None:
     bindings[name] = None if name in bindings else target
 
 
+def _callback_base(callee: Any) -> str:
+    """匿名回调归属名：用被调表达式做稳定前缀，不依赖函数名语义。"""
+    text = _expr_repr(callee)
+    text = re.sub(r"[^0-9A-Za-z_$.]", "_", text).strip("._")
+    return text[:80] or "callback"
+
+
+def _module_has_code(root: Any) -> bool:
+    """是否有不属于任何函数/类符号的模块顶层可执行语句。
+
+    顶层函数、类、仅以函数/类初始化的 const 声明已由自己的符号覆盖；纯导入与
+    纯导出清单没有新的写入，不必再合成模块符号。其余顶层语句（含顶层 watch、
+    顶层赋值、变量初始化表达式）归 `<module>`，避免与函数混在一起。
+    """
+    for statement in getattr(root, "body", []) or []:
+        t = _type(statement)
+        if t in ("ImportDeclaration", "EmptyStatement"):
+            continue
+        if t in ("FunctionDeclaration", "ClassDeclaration"):
+            continue
+        if t in ("ExportNamedDeclaration",):
+            decl = getattr(statement, "declaration", None)
+            if decl is None:
+                continue
+            if _type(decl) in ("FunctionDeclaration", "ClassDeclaration"):
+                continue
+            if _type(decl) == "VariableDeclaration" and all(
+                    getattr(d, "init", None) is None
+                    or _type(d.init) in FUNC_TYPES or _type(d.init) in ("ClassExpression", "ClassDeclaration")
+                    for d in decl.declarations):
+                continue
+            return True
+        if t == "ExportDefaultDeclaration":
+            # Vue options API 的 export default { ... } 方法已各自登记；
+            # 不在这里合成模块符号，避免把对象方法算作模块顶层写入。
+            continue
+        if t == "VariableDeclaration" and all(
+                getattr(d, "init", None) is None
+                or _type(d.init) in FUNC_TYPES or _type(d.init) in ("ClassExpression", "ClassDeclaration")
+                for d in statement.declarations):
+            continue
+        return True
+    return False
+
+
 def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
     """一次遍历建立符号、词法作用域与调用上下文；注册后只遍历函数的子节点。"""
 
@@ -406,7 +487,7 @@ def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
         unit.function_nodes.add(id(node))
         sid = _sid(unit, qual)
         unit.node_symbols[id(node)] = sid
-        unit.symbols.append(_JSSymbol(qual, node, base_line, class_name))
+        unit.symbols.append(_JSSymbol(qual, node, base_line, class_name, this_context))
         if binding_name:
             _bind(unit, scope, binding_name, (sid, "function"))
         inner = unit.new_scope(scope, function=True)
@@ -439,7 +520,7 @@ def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
         unit.function_nodes.add(id(body_node))
         sid = _sid(unit, qual)
         unit.node_symbols[id(body_node)] = sid
-        unit.symbols.append(_JSSymbol(qual, body_node, base_line, class_qual))
+        unit.symbols.append(_JSSymbol(qual, body_node, base_line, class_qual, context))
         for value in values:
             if _type(value) == "StaticBlock":
                 # static block 有自己的词法作用域和 var 作用域；块内函数也带类上下文限定名。
@@ -502,6 +583,7 @@ def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
     def visit(node: Any, prefix: str, scope: int, this_context: Optional[str],
               hint: Optional[str] = None, vue_options: bool = False) -> None:
         t = _type(node)
+        unit.node_scopes[id(node)] = scope
         if t == "ExportDefaultDeclaration":
             decl = node.declaration
             if _type(decl) in FUNC_TYPES:
@@ -520,14 +602,17 @@ def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
             function(node, _join(prefix, name), scope, None, binding_name=name)
             return
         if t in FUNC_TYPES:
-            # 未独立命名的回调仍归属外层符号，但参数遮蔽与 this 必须有独立上下文。
-            inner = unit.new_scope(scope, function=True)
-            for param in node.params:
-                for name in _pattern_names(param):
-                    _bind(unit, inner, name, None)
+            # 未命名的回调/函数值不再并入外层函数：独立符号、独立作用域、原始行列。
+            loc = getattr(node, "loc", None)
+            if getattr(node, "id", None) is not None:
+                label = node.id.name
+            elif loc is not None:
+                label = f"anonymous@L{loc.start.line + base_line - 1}C{loc.start.column}"
+            else:
+                label = "anonymous"
+            owner = prefix or "<module>"
             context = this_context if t == "ArrowFunctionExpression" else None
-            for child in _children(node):
-                visit(child, prefix, inner, context)
+            function(node, _join(owner, label), scope, context)
             return
         if t in {"BlockStatement", "CatchClause", "ForStatement", "ForOfStatement", "ForInStatement", "SwitchStatement"}:
             scope = unit.new_scope(scope)
@@ -588,16 +673,27 @@ def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
             unit.call_this[id(node)] = this_context
             visit(node.callee, prefix, scope, this_context)
             callback_index = 0
+            callback_base = _callback_base(node.callee)
             for arg in node.arguments:
-                if hint and _type(arg) in FUNC_TYPES:
+                if _type(arg) in FUNC_TYPES:
                     callback_index += 1
                     context = this_context if _type(arg) == "ArrowFunctionExpression" else None
-                    function(arg, _join(hint, f"callback_{callback_index}"), scope, context)
+                    if hint:
+                        qual = _join(hint, f"callback_{callback_index}")
+                    else:
+                        owner = prefix or "<module>"
+                        qual = _join(owner, f"{callback_base}.callback_{callback_index}")
+                    function(arg, qual, scope, context)
                 else:
                     visit(arg, prefix, scope, this_context, vue_options=vue_options)
             return
         if t in {"AssignmentExpression", "UpdateExpression"}:
             target = node.left if t == "AssignmentExpression" else node.argument
+            root_target = target
+            while _type(root_target) == "MemberExpression":
+                root_target = root_target.object
+            if _type(root_target) == "Identifier" and root_target.name == "Math":
+                unit.mutated_math = True
             for name in _pattern_names(target):
                 binding_scope = scope
                 while name not in unit.scopes[binding_scope] and unit.parents[binding_scope] is not None:
@@ -607,6 +703,20 @@ def _collect_function_symbols(unit: _JSUnit, root: Any, base_line: int) -> None:
             visit(child, prefix, scope, this_context)
 
     visit(root, "", 0, None)
+    if _module_has_code(root):
+        # 模块顶层散语句（含顶层 watch / 赋值 / 变量初始化）独立归 `<module>`。
+        body_node = JSNode("BlockStatement", getattr(root, "loc", None),
+                           body=list(getattr(root, "body", []) or []))
+        qual = "<module>"
+        if qual in unit.symbol_names:
+            loc = getattr(body_node, "loc", None)
+            suffix = (f"@L{loc.start.line + base_line - 1}C{loc.start.column}"
+                      if loc is not None else "")
+            qual += suffix
+        unit.symbol_names.add(qual)
+        sid = _sid(unit, qual)
+        unit.node_symbols[id(body_node)] = sid
+        unit.symbols.append(_JSSymbol(qual, body_node, base_line, None, None))
 
 
 def _collect_imports(unit: _JSUnit, tree: Any) -> None:
@@ -945,7 +1055,8 @@ def _iter_calls_with_conditions(func_node: Any, function_nodes: Set[int]):
 
 def analyze_js_units(entries: List[Tuple[Path, str, str]],
                      data_nodes: Optional[List[DataNode]] = None,
-                     data_edges: Optional[List[DataEdge]] = None
+                     data_edges: Optional[List[DataEdge]] = None,
+                     config_root: Optional[Path] = None
                      ) -> Tuple[List[FunctionInfo], List[CallEdge], List[str]]:
     """分析所有 JS/Vue/HTML 单元，返回与 Python 管线同构的结果。
 
@@ -971,7 +1082,7 @@ def analyze_js_units(entries: List[Tuple[Path, str, str]],
             continue
         try:
             block_errors: List[str] = []
-            blocks = extract_script_blocks(text, lang, block_errors)
+            blocks = _script_blocks_full(text, lang, block_errors)
             errors.extend(f"{key}: {error}" for error in block_errors)
         except Exception as exc:  # 切块容错
             errors.append(f"{key}: {exc}")
@@ -979,7 +1090,7 @@ def analyze_js_units(entries: List[Tuple[Path, str, str]],
         if not blocks:
             continue                          # 无 script 块（纯模板/样式）
         parsed_blocks = []
-        for src, base_line, block_lang in blocks:
+        for src, base_line, block_lang, base_column in blocks:
             if lang in ("ts", "tsx") and not HAS_TS_PARSER:
                 errors.append(f"{key}: 需要 tree-sitter-typescript（pip install 'makotrace[js]'）")
                 continue
@@ -989,6 +1100,7 @@ def analyze_js_units(entries: List[Tuple[Path, str, str]],
                 lineno = parse_err.line + base_line - 1
                 errors.append(f"{key}: L{lineno}: JS/TS 解析失败（tree-sitter）: {parse_err}")
                 continue
+            _shift_first_line_columns(tree, base_column)
             parsed_blocks.append((tree, base_line))
 
         for tree, base_line in parsed_blocks:
@@ -1006,7 +1118,7 @@ def analyze_js_units(entries: List[Tuple[Path, str, str]],
         js_edge_list: List[DataEdge] = []
         analyze_js_dataflow(units, keys, _resolve_call,
                             _iter_calls_with_conditions, _JS_GLOBALS,
-                            js_nodes_map, js_edge_list, js_param_maps)
+                            js_nodes_map, js_edge_list, js_param_maps, config_root)
         data_nodes.extend(js_nodes_map.values())
         data_edges.extend(js_edge_list)
     for key in sorted(units):

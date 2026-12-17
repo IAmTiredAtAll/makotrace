@@ -9,7 +9,7 @@
 
 首版诚实边界（不做、不猜）：
 - 闭包跨函数写、computed/watch 响应依赖、props/emits/v-model、模板事件、`this.*`
-- 仅显式 `X.value` 读写进 attr 证据（标注 ref 语义未追踪）；一般 obj.prop 读写不记录
+- 记录静态点路径，不做对象别名或响应式语义推断
 - read 只覆盖赋值右值与 return 表达式；表达式不是运行时数值
 - 同一行多个调用的 recv 只处理「右值为单一调用」的可确认情形
 """
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from .values import inspect_write, lookup_rules, member_path
 from .model import RESOLVED, UNRESOLVED, DataEdge, DataNode
 
 _CallIter = Callable[[Any, Set[int]], Any]          # _iter_calls_with_conditions
@@ -78,6 +79,8 @@ class _Collector:
         self.nodes: Dict[str, DataNode] = {}
         self.edges: List[DataEdge] = []
         self.param_names: Set[str] = set()
+        self.constants = {}
+        self.this_known = False
 
     # ---- 节点 ----
     def _node(self, node_id: str, name: str, kind: str, lineno: int,
@@ -97,6 +100,18 @@ class _Collector:
     def attr_value_node(self, base: str, lineno: int) -> str:
         return self._node(f"{self.fid}$attr:{base}.value", f"{base}.value",
                           "attr", lineno, "显式 .value（ref 语义未追踪）")
+
+    def attr_node(self, path, line):
+        if path.count(".") == 1 and path.endswith(".value"):
+            return self.attr_value_node(path[:-6], line)
+        note = "静态属性路径，未判断别名或运行时对象身份"
+        if path == "this" or path.startswith("this."):
+            if self.this_known:
+                note = ("this 属性：仅按当前类/组件方法归属，未追踪实例身份、别名或动态字段")
+            else:
+                note = ("this 属性：普通函数中的 this 运行时身份不确定；"
+                        "仅按源码拼写归到当前函数，不能确认对象")
+        return self._node(f"{self.fid}$attr:{path}", path, "attr", line, note)
 
     def ret_node(self, lineno: int) -> str:
         return self._node(f"{self.fid}$ret:return", "return", "ret", lineno)
@@ -121,6 +136,9 @@ class _Collector:
                 self.edges.append(DataEdge(
                     kind="read", source=self.ref_source(name, line),
                     target=self.fid, expr=name, lineno=line))
+            elif kind == "attr":
+                self.edges.append(DataEdge(kind="read", source=self.attr_node(payload, line),
+                                           target=self.fid, expr=payload, lineno=line))
             else:                                  # value_attr
                 base = payload
                 if base in self.js_globals or base in self.unit.imports:
@@ -142,9 +160,11 @@ class _Collector:
                     and _type(node.object) == "Identifier":
                 yield "value_attr", node.object.name, line
                 return
+            path = member_path(node)
+            if path and path.split(".")[0] not in self.js_globals:
+                yield "attr", path, line
+            # Keep the existing base reference as well as the full field.
             yield from self._iter_refs(node.object)
-            if node.computed:
-                yield from self._iter_refs(node.property)
             return
         if t in ("CallExpression", "NewExpression"):
             for arg in node.arguments:             # 实参是数据；被调表达式不是
@@ -177,12 +197,12 @@ class _Collector:
 
     def _assign_like(self, target_desc: Optional[str], target_node: Optional[str],
                      right: Any, node_line: int, expr_text: str,
-                     target_is_attr: bool = False, also_read_target: bool = False) -> None:
+                     also_read_target: bool = False, inspection=None) -> None:
         """统一处理赋值：write 边 +（右值为调用时）recv 边 /（否则）read 边。"""
         if target_node is not None:
             self.edges.append(DataEdge(
                 kind="write", source=self.fid, target=target_node,
-                expr=expr_text, lineno=node_line))
+                expr=expr_text, lineno=node_line, inspection=inspection))
         if _type(right) in ("CallExpression", "NewExpression"):
             if target_node is not None:
                 self._recv(right, target_node, target_desc or "目标", node_line)
@@ -205,9 +225,32 @@ class _Collector:
             out.append(child)
         return out
 
+    def nested_writes(self, node, function_nodes):
+        if id(node) in function_nodes or _type(node) in (
+                "FunctionDeclaration", "ArrowFunctionExpression", "FunctionExpression", "ClassExpression"):
+            return
+        if _type(node) in ("AssignmentExpression", "UpdateExpression"):
+            self.visit(node, function_nodes)
+        else:
+            for child in self._own_children(node, function_nodes):
+                self.nested_writes(child, function_nodes)
+
     def visit(self, node: Any, function_nodes: Set[int]) -> None:
         t = _type(node)
         node_line = _line(node, self.base_line)
+        if t == "BlockStatement":
+            # Only propagate constants to direct expression statements in this
+            # exact block. A nested block/loop can introduce shadow bindings.
+            local = {}
+            for statement in self._own_children(node, function_nodes):
+                self.constants = local if _type(statement) == "ExpressionStatement" else {}
+                self.visit(statement, function_nodes)
+                if _type(statement) == "VariableDeclaration" and statement.kind == "const":
+                    for decl in statement.declarations:
+                        if _type(decl.id) == "Identifier" and getattr(decl, "init", None) is not None:
+                            local[decl.id.name] = decl.init
+            self.constants = {}
+            return
         if t == "VariableDeclaration":
             for decl in node.declarations:
                 name = getattr(decl.id, "name", None)
@@ -219,6 +262,8 @@ class _Collector:
                         f"{name} = {_expr_repr(init)}")
                 elif init is not None:               # 解构声明：不乱配，只记右值读取
                     self.read_refs(init, node_line)
+                if init is not None:
+                    self.nested_writes(init, function_nodes)
             return
         if t == "AssignmentExpression":
             left, right = node.left, node.right
@@ -230,17 +275,16 @@ class _Collector:
                     left.name, var, right, node_line,
                     f"{left.name} {op} {_expr_repr(right)}",
                     also_read_target=(op != "="))
-            elif (lt == "MemberExpression" and not getattr(left, "computed", False)
-                  and _type(left.property) == "Identifier"
-                  and left.property.name == "value"
-                  and _type(left.object) == "Identifier"):
-                attr = self.attr_value_node(left.object.name, node_line)
-                self._assign_like(
-                    f"{left.object.name}.value", attr, right, node_line,
-                    f"{left.object.name}.value {op} {_expr_repr(right)}",
-                    target_is_attr=True, also_read_target=(op != "="))
+            elif lt == "MemberExpression" and (path := member_path(left)):
+                attr = self.attr_node(path, node_line)
+                self._assign_like(path, attr, right, node_line, node._write_text,
+                                  also_read_target=(op != "="),
+                                  inspection=inspect_write(node, path, self))
             else:                                     # 其他左值：只记右值读取
                 self.read_refs(right, node_line)
+            # 计算下标/被调对象里的独立写入也要收录；不把动态键推断成字段。
+            self.nested_writes(left, function_nodes)
+            self.nested_writes(right, function_nodes)
             return
         if t == "UpdateExpression":
             arg = node.argument
@@ -252,20 +296,19 @@ class _Collector:
                 self.edges.append(DataEdge(
                     kind="read", source=var, target=self.fid,
                     expr=arg.name, lineno=node_line))
-            elif (_type(arg) == "MemberExpression" and not getattr(arg, "computed", False)
-                  and _type(arg.property) == "Identifier"
-                  and arg.property.name == "value"
-                  and _type(arg.object) == "Identifier"):
-                attr = self.attr_value_node(arg.object.name, node_line)
+            elif _type(arg) == "MemberExpression" and (path := member_path(arg)):
+                attr = self.attr_node(path, node_line)
                 self.edges.append(DataEdge(
                     kind="write", source=self.fid, target=attr,
-                    expr=f"{arg.object.name}.value{getattr(node, 'operator', '++')}", lineno=node_line))
+                    expr=node._write_text, lineno=node_line, inspection=inspect_write(node, path, self)))
                 self.edges.append(DataEdge(
                     kind="read", source=attr, target=self.fid,
-                    expr=f"{arg.object.name}.value", lineno=node_line))
+                    expr=path, lineno=node_line))
+            self.nested_writes(arg, function_nodes)
             return
         if t == "ReturnStatement" and node.argument is not None:
             self.return_expr(node.argument, node_line)
+            self.nested_writes(node.argument, function_nodes)
             return
         for child in self._own_children(node, function_nodes):
             self.visit(child, function_nodes)
@@ -298,7 +341,7 @@ def analyze_js_dataflow(units: Dict[str, Any], keys: Set[str],
                         js_globals: Set[str],
                         data_nodes: Dict[str, DataNode],
                         data_edges: List[DataEdge],
-                        param_maps: Dict[int, List[Dict[str, str]]]) -> None:
+                        param_maps: Dict[int, List[Dict[str, str]]], config_root=None) -> None:
     """对全部 JS 单元做基础数据流，结果写入共享收集器（就地合并）。
 
     依赖由 js_adapter 注入：resolve_call / iter_calls / js_globals。
@@ -321,6 +364,7 @@ def analyze_js_dataflow(units: Dict[str, Any], keys: Set[str],
                         file=key, lineno=_line(sym.node, sym.base_line))
                     data_nodes.setdefault(pn.id, pn)
 
+    rules = lookup_rules(units, config_root)
     # 逐符号收集 write / read / return / recv
     for key in sorted(units):
         unit = units[key]
@@ -329,10 +373,13 @@ def analyze_js_dataflow(units: Dict[str, Any], keys: Set[str],
             collector = _Collector(
                 fid, key, sym.node, sym.base_line, unit,
                 resolve_call, units, keys, js_globals)
+            collector.rules = rules
             collector.param_names = param_name_sets.get(fid, set())
+            collector.this_known = getattr(sym, "this_context", None) is not None
             body = getattr(sym.node, "body", None)
             if _type(sym.node) == "ArrowFunctionExpression" and body is not None and _type(body) != "BlockStatement":
                 collector.return_expr(body, _line(body, sym.base_line))
+                collector.nested_writes(body, unit.function_nodes)
             else:
                 collector.visit(sym.node, unit.function_nodes)
             for node in collector.nodes.values():
@@ -356,6 +403,7 @@ def analyze_js_dataflow(units: Dict[str, Any], keys: Set[str],
             caller.nodes = {}
             caller.edges = []
             caller.param_names = param_name_sets.get(fid, set())
+            caller.this_known = getattr(sym, "this_context", None) is not None
             for call, _guards in iter_calls(sym.node, unit.function_nodes):
                 callee_id, kind, _conf, raw, _note, _ext = resolve_call(
                     call, unit, units, keys)
@@ -378,15 +426,16 @@ def analyze_js_dataflow(units: Dict[str, Any], keys: Set[str],
                     if pname is None or (rest is not None and i == rest):
                         continue                      # 解构/rest 位置：保留未知
                     mapping.append({"param": pname, "arg": _expr_repr(arg)})
-                    if arg_t == "Identifier":
-                        src = caller.ref_source(arg.name, _line(call, sym.base_line))
+                    if arg_t in ("Identifier", "MemberExpression") and (path := member_path(arg)):
+                        line = _line(call, sym.base_line)
+                        src = caller.ref_source(path, line) if arg_t == "Identifier" else caller.attr_node(path, line)
                         node = caller.nodes[src]        # ref_source 已确保节点存在
                         data_nodes.setdefault(node.id, node)
                         target_id = f"{callee_id}$param:{pname}"
                         if target_id in data_nodes:
                             data_edges.append(DataEdge(
                                 kind="param", source=src, target=target_id,
-                                expr=f"{arg.name} → {pname}",
+                                expr=f"{path} → {pname}",
                                 lineno=_line(call, sym.base_line),
                                 confidence=_conf or UNRESOLVED))
                 if extra:

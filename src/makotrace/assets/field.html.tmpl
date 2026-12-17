@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$field · makoTrace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#193044;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1180px,94%);margin:42px auto}header{background:#112d40;color:white;border-radius:20px;padding:28px 34px}
+header p{color:#c6d9e3;margin:0}h1{font:600 clamp(20px,4vw,36px) monospace;overflow-wrap:anywhere;margin:15px 0}
+em{font:600 14px system-ui;color:#80e0cf;letter-spacing:.06em}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}button,input{font:inherit;padding:8px 14px;background:white;border:1px solid #d3dce0;border-radius:10px;color:inherit}
+button{cursor:pointer}button[aria-pressed=true]{background:#056b62;color:white;border-color:#056b62}input{margin-left:auto;max-width:100%}
+details{border:1px solid #dfe6ea;background:white;border-radius:12px;margin:8px 0}summary{cursor:pointer;display:grid;align-items:center;grid-template-columns:18px 24% 1fr auto;gap:14px;padding:16px}
+summary:before{content:"＋";color:#08796d}details[open] summary:before{content:"−"}small{display:block;color:#627786}code,strong,small{overflow-wrap:anywhere}
+code{font:14px/1.6 Consolas,monospace;white-space:pre-wrap}b{font-size:13px;border-radius:8px;color:#046459;background:#e3f7f2;padding:5px 10px}
+.warn b{background:#ffebdb;color:#993d05}.unknown b{background:#eff1f4;color:#526171}section{padding:0 22px 8px}
+pre{overflow:auto;padding:18px;background:#132c3e;color:#d8e4ed;border-radius:10px;line-height:1.8}mark{background:#345867;color:#a2f5e2;display:inline-block;min-width:100%}
+@media(max-width:750px){summary{grid-template-columns:16px 1fr}summary code,summary b{grid-column:2}input{margin:0;width:100%}header{padding:20px}}
+</style>
+<main><header><em>makoTrace　/　字段写入　·　$version</em><h1>$field</h1>
+<p>按源码位置排列，点击展开证据。同名路径可能指向不同对象。正负数表示按数值运算推导的限幅前变化，实际净值取决于运行条件。</p></header>
+<nav><button data-mode="all" aria-pressed="true">全部 $total</button>
+<button data-mode="warn">减去负数 $warning</button><button data-mode="known">其他可推导 $known</button>
+<button data-mode="unknown">动态或未知 $unknown</button><input type="search" placeholder="筛选函数、文件或表达式" aria-label="筛选写入"></nav>
+$message<p id="empty" hidden>没有符合筛选条件的写入。</p>$cards</main>
+<script>
+const buttons=document.querySelectorAll('button'), input=document.querySelector('input'), cards=[...document.querySelectorAll('details')];
+let mode='all';
+function refresh(){
+ const q=input.value.trim().toLowerCase();
+ for(const card of cards)card.hidden=(mode!=='all'&&!card.classList.contains(mode))||!card.querySelector('summary').textContent.toLowerCase().includes(q);
+ document.getElementById('empty').hidden=!cards.length||cards.some(card=>!card.hidden);
+}
+for(const b of buttons)b.onclick=()=>{mode=b.dataset.mode;for(const other of buttons)other.setAttribute('aria-pressed',String(b===other));refresh()};
+input.oninput=refresh;
+</script></html>

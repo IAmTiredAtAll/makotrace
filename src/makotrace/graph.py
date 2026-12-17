@@ -215,7 +215,7 @@ def build_payload(result: CallGraphResult, old_result: Optional[CallGraphResult]
                 data_nodes.append(data_node_dict(d, "removed"))
 
     def dedge_key(e) -> tuple:
-        return (e.kind, e.source, e.target, e.expr, e.lineno)
+        return (e.kind, e.source, e.target, e.expr, e.lineno, repr(e.inspection))
 
     old_dedges = {}
     if diff_mode:
@@ -229,6 +229,7 @@ def build_payload(result: CallGraphResult, old_result: Optional[CallGraphResult]
         seen_d.add(key)
         data_edges.append({
             "dkind": e.kind,                # write / read / return / recv / param
+            **({"inspection": e.inspection} if e.inspection else {}),
             "source": e.source,
             "target": e.target,
             "expr": e.expr,
@@ -242,6 +243,7 @@ def build_payload(result: CallGraphResult, old_result: Optional[CallGraphResult]
             if key not in seen_d:
                 data_edges.append({
                     "dkind": e.kind, "source": e.source, "target": e.target,
+                    **({"inspection": e.inspection} if e.inspection else {}),
                     "expr": e.expr, "lineno": e.lineno,
                     "confidence": e.confidence, "note": e.note, "status": "removed",
                 })

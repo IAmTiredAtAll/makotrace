@@ -189,7 +189,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_query = sub.add_parser("query", help="面向 Agent 的有限范围 JSON 查询")
     p_query.add_argument("path", type=Path, help="项目目录/文件，或 --snapshot 指定的 JSON/离线 HTML")
     p_query.add_argument("--snapshot", action="store_true", help="读取已有统一 payload 快照，不重新扫描")
-    p_query.add_argument("--action", choices=["summary", "search", "symbol", "neighbors", "path", "source", "impact"], default="summary")
+    p_query.add_argument("--action", choices=["summary", "search", "symbol", "neighbors", "path", "source", "impact", "field"], default="summary")
+    p_query.add_argument("--field", help="field 的精确属性路径，例如 state.stats.energy")
     p_query.add_argument("--fuzzy", action="store_true", default=None,
                          help="search 追加子序列模糊命中（精确命中排前，逐项标注 match 字段）")
     for flag in ("text", "file", "kind", "symbol", "source", "target"):
@@ -200,13 +201,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_query.add_argument("--limit", type=int, help="search/symbol 条数；neighbors 节点和边上限；path 搜索访问节点上限（非路径长度）")
     p_query.add_argument("--scope", choices=["definition", "file"], help="source 默认只读当前定义；file 可读相邻上下文")
     p_query.add_argument("--no-json", action="store_true", dest="no_json",
-                         help="输出人类可读摘要而不是 JSON（当前用于 impact；终端里直接看影响面）")
+                         help="输出人类可读摘要而不是 JSON（当前用于 impact / field；终端里直接看影响面）")
     p_query.add_argument("--only-json", action="store_true", dest="only_json",
                          help="只输出 JSON：不打印额外人类可读文字（机器管道用）")
     p_query.add_argument("--only-logic", action="store_true",
                          help="精简调用与传递证据（v1 仅支持 impact；不能与 --no-json 混用）")
     for flag in ("offset", "hops", "max-nodes", "max-edges", "max-visited", "start-line", "start-column", "max-lines", "max-chars"):
         p_query.add_argument("--" + flag, type=int)
+    p_inspect = sub.add_parser("inspect", help="生成字段写入的离线 HTML 报告")
+    p_inspect.add_argument("path", type=Path)
+    p_inspect.add_argument("--field", required=True)
+    p_inspect.add_argument("--file", default="", help="精确限定项目内文件名")
+    p_inspect.add_argument("--snapshot", action="store_true")
+    p_inspect.add_argument("--version", choices=("new", "old"), default="new")
+    p_inspect.add_argument("--out", type=Path, required=True)
     p_mcp = sub.add_parser("mcp", help="启动只读 MCP stdio 查询接入口（无需额外依赖）")
     p_mcp.add_argument("path", type=Path, help="固定允许查询的项目或快照")
     p_mcp.add_argument("--snapshot", action="store_true", help="读取 JSON / 本工具离线 HTML 快照")
@@ -226,6 +234,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     else:
         _force_utf8(sys.stderr)
 
+    if args.command == "inspect":
+        from .query import GraphQuery, QueryError
+        from .field_report import render_field
+        try:
+            if args.out.suffix.lower() != ".html" or args.out.resolve() == args.path.resolve():
+                raise ValueError("Choose a separate .html output file")
+            query = GraphQuery.open(args.path, args.snapshot)
+            if not args.field.strip():
+                raise ValueError("Field path must not be blank")
+            report = render_field(query.payload, args.field, args.file, args.version)
+            with args.out.open("x", encoding="utf-8") as handle:
+                handle.write(report)
+            print(_safe(str(args.out)))
+            return 0
+        except (OSError, ValueError, QueryError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+
     if args.command in ("query", "mcp"):
         from .query import GraphQuery, QueryError, TOOL_MAP
         try:
@@ -241,7 +267,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 return 0
             names = {"summary": "project_summary", "search": "find_symbols", "symbol": "get_symbol",
                      "neighbors": "trace_neighbors", "path": "find_call_path", "source": "read_source",
-                     "impact": "impact"}
+                     "impact": "impact", "field": "inspect_field"}
             name = names[args.action]
             allowed = TOOL_MAP[name]["inputSchema"]["properties"]
             supplied = {key: value for key, value in vars(args).items()
@@ -260,7 +286,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise QueryError("Arguments not supported for %s: %s" % (args.action, ", ".join(sorted(extra))))
             result = query.run_logic_impact(supplied) if args.only_logic else query.run(name, supplied)
             if args.no_json and not args.only_json:
-                print_impact(result["data"])
+                if args.action == "field":
+                    from .field_report import format_field
+                    print(format_field(result["data"]))
+                else:
+                    print_impact(result["data"])
             else:
                 print(json.dumps(result, ensure_ascii=False, separators=(",", ":")) if args.only_logic
                       else json.dumps(result, ensure_ascii=False, indent=2))

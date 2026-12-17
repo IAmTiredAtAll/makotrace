@@ -567,7 +567,8 @@ def build_call_graph(root: Path) -> CallGraphResult:
         js_data_nodes: List = []
         js_data_edges: List = []
         js_nodes, js_edges, js_errors = analyze_js_units(
-            js_entries, data_nodes=js_data_nodes, data_edges=js_data_edges)
+            js_entries, data_nodes=js_data_nodes, data_edges=js_data_edges,
+            config_root=root if root.is_dir() else None)
         nodes.extend(js_nodes)
         edges.extend(js_edges)
         errors.extend(js_errors)

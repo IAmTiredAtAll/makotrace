@@ -153,7 +153,8 @@ class TestMCP(unittest.TestCase):
             replies = {r["id"]: r for r in map(json.loads, result.stdout.splitlines())}
             self.assertEqual(set(replies), {1, 2, 3, 4, 5})
             tool_names = {tool["name"] for tool in replies[2]["result"]["tools"]}
-            self.assertEqual(len(tool_names), 8)
+            self.assertEqual(len(tool_names), 9)
+            self.assertIn("inspect_field", tool_names)
             self.assertIn("impact", tool_names)
             self.assertEqual(replies[3]["result"]["structuredContent"]["data"], GraphQuery(fixture()).run("find_call_path", {"source": "a", "target": "c"})["data"])
             self.assertTrue(replies[4]["result"]["isError"])

@@ -228,11 +228,15 @@ class TestVueAndLines(unittest.TestCase):
         w = dedges(r, "write", "c.vue::calc", "$var:doubled")
         self.assertTrue(w)
         self.assertEqual(w[0].lineno, 5)                    # 原文件行号（含模板偏移）
-        # 边界：script setup 顶层散语句（total/ref 那两行）不属任何函数符号，
-        # 首版不产出数据流（与 Python/JS 模块级代码同一诚实边界）
-        top_edges = [e for e in r.data_edges
-                     if "total" in (e.source + e.target)]
-        self.assertEqual(top_edges, [])
+        # script setup 顶层散语句不属于任何函数符号，明确归到 `<module>`，
+        # 不再混进 calc 或其他函数。
+        top_writes = [e for e in r.data_edges
+                      if e.kind == "write" and e.source == "c.vue::<module>"]
+        self.assertTrue(top_writes)
+        self.assertTrue(any(e.target == "c.vue::<module>$attr:total.value" and
+                            e.lineno == 9 for e in top_writes))
+        self.assertTrue(any(e.target == "c.vue::<module>$var:total" and
+                            e.lineno == 8 for e in top_writes))
         # ref 是外部导入的边界说明见 RESULT 文档；calc 函数内的流程已完整
 
     def test_html_inline_script_lines(self):
